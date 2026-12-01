@@ -1,7 +1,61 @@
 # Ảnh sinh bằng AI
 
 - Model / công cụ:
+  - **Stable Diffusion v1.5** (`stable-diffusion-v1-5/stable-diffusion-v1-5`, giấy phép CreativeML OpenRAIL-M) — vòng 1, 768×432, 30 bước, DPMSolver++, guidance 7.0.
+  - **Stable Diffusion XL base 1.0** (`stabilityai/stable-diffusion-xl-base-1.0`, giấy phép CreativeML OpenRAIL++-M) — vòng 2, 1024×576, 30 bước, Euler (mặc định), guidance 7.0.
+  - Chạy bằng thư viện `diffusers` trên Google Colab, GPU Tesla T4 (khoảng 6 s/ảnh với SD1.5, 16 s/ảnh với SDXL). Seed cố định theo nhóm (vòng 1: 17000 + 100×nhóm + i; vòng 2: 27000 + 100×nhóm + i) nên chạy lại ra đúng ảnh.
+  - Gán nhãn: nhãn sơ bộ bằng YOLO11x (Ultralytics, lớp COCO person/car/truck/bus), sau đó rà và sửa tay từng ảnh rồi xuất `ai_images/boxes.xml` (CVAT 1.1). Toàn bộ quy trình (viết code, chạy Colab, lọc ảnh, rà nhãn) làm cùng trợ lý Claude.
+  - Prompt, seed, model và ảnh gốc của từng file nằm trong `ai_images/provenance.json`.
+
 - Prompt (ghi các prompt đã dùng):
-- Số ảnh sinh ra:            Số ảnh giữ lại:
+  - Đuôi chung thêm vào mọi prompt — vòng 1: `, dashcam photo from inside a car, wide angle, eye level, realistic, photographic, high detail`; vòng 2: `, photo taken from a car dashcam, driver point of view, eye level, wide angle lens, realistic photograph, natural colors`.
+  - Negative prompt — vòng 1: `cartoon, illustration, painting, anime, 3d render, deformed, distorted, disfigured, extra limbs, extra wheels, melted car, blurry faces, duplicate, text, watermark, logo, aerial view, top-down view`; vòng 2: `cartoon, illustration, painting, 3d render, deformed body, extra limbs, distorted face, warped vehicle, melted wheels, duplicate, text, watermark, aerial view, drone shot, top-down, long exposure light trails`.
+  - **G1 · Trẻ em khuất sau xe buýt** (giữ ảnh vòng 2, SDXL):
+    - `a big city bus parked at the curb on the right side of a Vietnamese residential street, a little girl in school uniform stepping out from in front of the parked bus onto the road, half of her body hidden by the bus`
+    - `a parked white and green bus on a narrow street in Hanoi, a young boy with a backpack running into the road from behind the front corner of the bus, motorbikes in the background`
+    - `a stationary yellow bus at a bus stop in a Vietnamese neighborhood, a small child peeking out from behind the bus, about to cross the street in front of the car`
+    - (Vòng 1 SD1.5 đã thử 3 prompt tương tự — "a small child stepping out from behind the front of the bus", "a schoolchild with backpack running out from behind the bus", "a kid partially hidden behind the bus" — nhưng bỏ cả 7 ảnh.)
+  - **G2 · Đêm mưa, người qua đường** (SD1.5):
+    - `Hanoi street at night, heavy rain, a pedestrian with umbrella crossing the road in front of the car, wet road reflections, street lights`
+    - `Ho Chi Minh City street at night in heavy rain, person in raincoat crossing at a zebra crossing, headlight glare, puddles`
+    - `rainy night in a Vietnamese city, a bus and cars ahead with red tail lights, pedestrian crossing, raindrops, wet asphalt` (2 ảnh sinh ra đều bị loại)
+  - **G3 · Ngõ hẹp ban ngày** (SD1.5):
+    - `narrow Vietnamese alley in daytime, parked cars on both sides, people walking, houses with balconies, electric wires`
+    - `small residential alley in Hanoi, a parked white car, a woman walking, a man standing by a shop, daylight`
+    - `crowded narrow street in old quarter Hanoi, parked cars and vans, pedestrians walking near shops, sunny day`
+  - **G4 · Sương mù / ngược sáng** (2 ảnh SD1.5 + 4 ảnh SDXL):
+    - SD1.5: `Vietnamese highway in dense morning fog, a bus and cars ahead with lights on, a person walking on the roadside, low visibility` (cũng thử `rural road in northern Vietnam with thick fog, a truck and a car ahead, pedestrian at the roadside, grey sky` và `Vietnamese city street at sunset, strong backlight sun glare, silhouettes of a bus, cars and pedestrians ahead` nhưng bị loại)
+    - SDXL: `dense fog on a Vietnamese highway in the early morning, a bus ahead with headlights and tail lights on, two cars in front, a person walking on the roadside shoulder`
+    - SDXL: `thick fog on a rural road in northern Vietnam, a truck and a sedan ahead with lights on, a pedestrian with a conical hat walking at the roadside`
+    - SDXL: `Vietnamese city street at sunset with strong backlight and sun glare, a city bus and several cars ahead in silhouette, pedestrians crossing the road`
+  - **G5 · Giờ tan tầm đông đúc** (SD1.5):
+    - `Ho Chi Minh City main road at rush hour, a city bus in the next lane, taxis and cars, people crossing between vehicles`
+    - `busy intersection in Hanoi at rush hour, cars, a bus, pedestrians waiting on the sidewalk, motorbikes, traffic lights`
+    - `crowded Vietnamese city street at rush hour, buses, cars and many pedestrians, traffic jam, evening` (3 ảnh sinh ra đều bị loại vì góc nhìn từ trên cao)
+
+- Số ảnh sinh ra:      51 (vòng 1 SD1.5: 35 = 7/nhóm; vòng 2 SDXL: 16 = 8 cho G1 + 8 cho G4)      Số ảnh giữ lại: 25
+  - Giữ theo nhóm: G1 = 5, G2 = 5, G3 = 5, G4 = 6, G5 = 4 (tỉ lệ giữ 25/51 ≈ 49%).
+  - Loại theo nhóm: G1 10 (7 vòng 1 + 3 vòng 2), G2 2, G3 2, G4 9 (5 vòng 1 + 4 vòng 2), G5 3.
+  - Nhãn: 201 box — 112 `person`, 74 `car`, 15 `bus`; 52 box `occluded`, 22 box chạm mép ảnh (`truncated`). Theo nhóm: G1 39, G2 39, G3 26, G4 36, G5 61 box. Đã bỏ 17 box nhỏ hơn khoảng 20×20 px và các người ngồi trong xe buýt.
+
 - Lỗi thường gặp ở ảnh AI:
+  - **Bỏ qua chi tiết quan trọng trong prompt**: SD1.5 không vẽ trẻ em ở cả 7 ảnh G1 (chỉ ra xe buýt, xe máy, người lớn); 2 prompt G2/G5 có nhiều yếu tố ("bus and cars… pedestrian crossing") ra ảnh lộn xộn, thiếu vật. SDXL bám prompt tốt hơn rõ rệt (4/8 ảnh G1 có trẻ em cạnh xe buýt; `g1_02` giữ lại vì có xe buýt và người đi xe máy sát lề nhưng không có trẻ em) nhưng vẫn hiếm khi tạo được đúng cảnh "trẻ khuất một nửa sau xe buýt" 
+  - **Cảnh trống, không có gì để gán**: sương mù dày làm xe chỉ còn một đốm đèn pha (SDXL `g4_x01`, `x02`, `x07`); 3 ảnh G4 vòng 1 chỉ có con đường trống, 1 ảnh G3 là ngõ không người.
+  - **Sai góc nhìn camera**: dù đã ghi "dashcam, eye level" và cấm "aerial view", SD1.5 vẫn ra ảnh chụp từ trên cao như drone (G5) hoặc ảnh phơi sáng lâu thành vệt đèn (G4); 
+  - **Méo hình**: xe buýt nhòe chảy (`g2_06` vòng 1), người và xe máy dính vào nhau, mặt người đông đúc bị nhoè, bánh xe lệch, biển số và chữ trên biển hiệu là ký tự vô nghĩa. Ảnh SDXL `g1_04` có viền đen trên dưới như khung phim.
+  - **Bối cảnh Việt Nam chưa chuẩn**:  mưa chủ yếu thể hiện bằng phản chiếu mặt đường hơn là hạt mưa. Nhưng xe máy, nón lá, dây điện chằng chịt, nhà ống thì có.
+  - **Khó gán nhãn**: ranh giới vật mờ (người nhòe trong mưa, bóng người ngược sáng, xe chìm trong sương), đám đông chồng lấn ở G3/G5 khó tách từng người, xe ở xa quá nhỏ — phải tự quyết vật nào đủ rõ để gán.
+
 - So với ảnh CARLA, ảnh AI hơn gì và kém gì:
+  - **Hơn**:
+    - Bối cảnh gần Việt Nam hơn , trong khi CARLA Town03 là phố kiểu Mỹ.
+    - Người đa dạng: trẻ em, người che ô, mặc áo mưa, người đi xe máy/xe đạp;
+    - Điều kiện thời tiết nhìn thấy rõ: sương mù dày, nắng ngược chói, mặt đường ướt phản chiếu đèn — lô CARLA không thấy vệt mưa ở ảnh nào và có ảnh nằm trong hầm.
+    - Mật độ cao: 201 box trên 25 ảnh, có ảnh 15–21 vật (G5); lô CARLA có 19/30 ảnh không thấy xe con nào 
+    - Không có lỗi vật lý kiểu xe xuyên tường/cây như CARLA; nhanh và rẻ (vài giây mỗi ảnh, không cần dựng bản đồ).
+  - **Kém**:
+    - Không có nhãn tự động
+    - Không điều khiển được hình học: không chỉnh được khoảng cách xe buýt, góc nhìn, mức độ che khuất
+    - Ảnh rời rạc, không có chuỗi khung hình liên tiếp, không có độ sâu/3D, không lặp lại được cùng một cảnh với điều kiện khác (CARLA đổi thời tiết mà giữ nguyên cảnh).
+    - Có lỗi đặc trưng của AI (người/xe méo, chữ vô nghĩa, góc nhìn sai) mà nếu không lọc kỹ thì mô hình sẽ học đặc trưng sai; cần ghi nguồn gốc và giấy phép model.
+    - Kích thước không đồng nhất 
